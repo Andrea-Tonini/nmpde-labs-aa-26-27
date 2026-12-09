@@ -43,7 +43,23 @@ public:
   // Physical dimension (1D, 2D, 3D)
   static constexpr unsigned int dim = 3;
 
-  // TODO: initial condition.
+  // Initial condition.
+  class FunctionU0 : public Function<dim>
+  {
+  public:
+    // Constructor.
+    FunctionU0() = default;
+
+    // Evaluation of the function.
+    virtual double
+    value(const Point<dim> &p,
+          const unsigned int /*component*/ = 0) const override
+    {
+      return p[0] * (1.0 - p[0]) * //
+             p[1] * (1.0 - p[1]) * //
+             p[2] * (1.0 - p[2]);
+    }
+  };
 
   // Constructor.
   Heat(const std::string                               &mesh_file_name_,
@@ -138,7 +154,8 @@ protected:
   // System right-hand side.
   TrilinosWrappers::MPI::Vector system_rhs;
 
-  // TODO: system solution, without ghost elements.
+  // System solution, without ghost elements.
+  TrilinosWrappers::MPI::Vector solution_owned;
 
   // System solution, with ghost elements.
   TrilinosWrappers::MPI::Vector solution;
