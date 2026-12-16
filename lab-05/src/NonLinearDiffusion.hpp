@@ -49,8 +49,10 @@ public:
   void
   setup();
 
-  // TODO: Solve the problem using Newton's method.
-  
+  // Solve the problem using Newton's method.
+  void
+  solve_newton();
+
   // Output.
   void
   output() const;
@@ -101,12 +103,15 @@ protected:
   // DoFs relevant to the current process (including ghost DoFs).
   IndexSet locally_relevant_dofs;
 
-  // TODO: Jacobian matrix.
-  
-  // TODO: Residual vector.
-  
-  // TODO: Solution increment (without ghost elements).
-  
+  // Jacobian matrix.
+  TrilinosWrappers::SparseMatrix jacobian_matrix;
+
+  // Residual vector.
+  TrilinosWrappers::MPI::Vector residual_vector;
+
+  // Solution increment (without ghost elements).
+  TrilinosWrappers::MPI::Vector delta_owned;
+
   // System solution (without ghost elements).
   TrilinosWrappers::MPI::Vector solution_owned;
 

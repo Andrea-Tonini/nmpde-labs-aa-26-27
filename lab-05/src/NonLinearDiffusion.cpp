@@ -88,18 +88,19 @@ NonLinearDiffusion::setup()
     // corresponding to locally owned DoFs).
     sparsity.compress();
 
-    // TODO: Then, we use the sparsity pattern to initialize the system matrix. Since
+    // Then, we use the sparsity pattern to initialize the system matrix. Since
     // the sparsity pattern is partitioned by row, so will the matrix.
     pcout << "  Initializing the system matrix" << std::endl;
-    
-    // TODO: Finally, we initialize the right-hand side, increment and solution vectors.
-    pcout << "  Initializing the system right-hand side" << std::endl;
-    
-    pcout << "  Initializing the increment vector" << std::endl;
+    jacobian_matrix.reinit(sparsity);
 
+    // Finally, we initialize the right-hand side and solution vectors.
+    pcout << "  Initializing the system right-hand side" << std::endl;
+    residual_vector.reinit(locally_owned_dofs, MPI_COMM_WORLD);
+    pcout << "  Initializing the increment vector" << std::endl;
+    delta_owned.reinit(locally_owned_dofs, MPI_COMM_WORLD);
     pcout << "  Initializing the solution vector" << std::endl;
     solution_owned.reinit(locally_owned_dofs, MPI_COMM_WORLD);
-    solution.reinit(locally_owned_dofs, locally_relevant_dofs, MPI_COMM_WORLD);  
+    solution.reinit(locally_owned_dofs, locally_relevant_dofs, MPI_COMM_WORLD);
   }
 }
 
@@ -119,7 +120,8 @@ NonLinearDiffusion::assemble_system()
 
   std::vector<types::global_dof_index> dof_indices(dofs_per_cell);
 
-  // TODO: initialize system matrix and right-hand side.
+  jacobian_matrix = 0.0;
+  residual_vector = 0.0;
 
   // We use these vectors to store the old solution (i.e. at previous Newton
   // iteration) and its gradient on quadrature nodes of the current cell.
@@ -136,11 +138,13 @@ NonLinearDiffusion::assemble_system()
       cell_matrix = 0.0;
       cell_rhs    = 0.0;
 
-      // TODO: We need to compute the Jacobian matrix and the residual for current
+      // We need to compute the Jacobian matrix and the residual for current
       // cell. This requires knowing the value and the gradient of u^{(k)}
       // (stored inside solution) on the quadrature nodes of the current
       // cell. This can be accomplished through
       // FEValues::get_function_values and FEValues::get_function_gradients.
+      fe_values.get_function_values(solution, solution_loc);
+      fe_values.get_function_gradients(solution, solution_gradient_loc);
 
       for (unsigned int q = 0; q < n_q; ++q)
         {
@@ -152,10 +156,30 @@ NonLinearDiffusion::assemble_system()
             {
               for (unsigned int j = 0; j < dofs_per_cell; ++j)
                 {
-                  // TODO: assemble system matrix.
+                  cell_matrix(i, j) +=
+                    (2.0 * mu_1_loc * solution_loc[q] *
+                     fe_values.shape_value(j, q)) *
+                    scalar_product(solution_gradient_loc[q],
+                                   fe_values.shape_grad(i, q)) *
+                    fe_values.JxW(q);
+
+                  cell_matrix(i, j) +=
+                    (mu_0_loc + mu_1_loc * solution_loc[q] * solution_loc[q]) *
+                    scalar_product(fe_values.shape_grad(j, q),
+                                   fe_values.shape_grad(i, q)) *
+                    fe_values.JxW(q);
                 }
 
-              // TODO: assemble right-hand side (residual)
+              // -F(v)
+              cell_rhs(i) +=
+                f_loc * fe_values.shape_value(i, q) * fe_values.JxW(q);
+
+              // a(u, v)
+              cell_rhs(i) -=
+                (mu_0_loc + mu_1_loc * solution_loc[q] * solution_loc[q]) *
+                scalar_product(solution_gradient_loc[q],
+                               fe_values.shape_grad(i, q)) *
+                fe_values.JxW(q);
             }
         }
 
@@ -206,8 +230,39 @@ void
 NonLinearDiffusion::solve_newton()
 {
   pcout << "===============================================" << std::endl;
-  // TODO: implement Newton step.
-  
+
+  const unsigned int n_max_iters        = 1000;
+  const double       residual_tolerance = 1e-6;
+
+  unsigned int n_iter        = 0;
+  double       residual_norm = residual_tolerance + 1;
+
+  while (n_iter < n_max_iters && residual_norm > residual_tolerance)
+    {
+      assemble_system();
+      residual_norm = residual_vector.l2_norm();
+
+      pcout << "Newton iteration " << n_iter << "/" << n_max_iters
+            << " - ||r|| = " << std::scientific << std::setprecision(6)
+            << residual_norm << std::flush;
+
+      // We actually solve the system only if the residual is larger than the
+      // tolerance.
+      if (residual_norm > residual_tolerance)
+        {
+          solve_system();
+
+          solution_owned += delta_owned;
+          solution = solution_owned;
+        }
+      else
+        {
+          pcout << " < tolerance" << std::endl;
+        }
+
+      ++n_iter;
+    }
+
   pcout << "===============================================" << std::endl;
 }
 
