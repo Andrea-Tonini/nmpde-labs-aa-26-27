@@ -136,13 +136,11 @@ NonLinearDiffusion::assemble_system()
       cell_matrix = 0.0;
       cell_rhs    = 0.0;
 
-      // We need to compute the Jacobian matrix and the residual for current
+      // TODO: We need to compute the Jacobian matrix and the residual for current
       // cell. This requires knowing the value and the gradient of u^{(k)}
       // (stored inside solution) on the quadrature nodes of the current
       // cell. This can be accomplished through
       // FEValues::get_function_values and FEValues::get_function_gradients.
-      fe_values.get_function_values(solution, solution_loc);
-      fe_values.get_function_gradients(solution, solution_gradient_loc);
 
       for (unsigned int q = 0; q < n_q; ++q)
         {
