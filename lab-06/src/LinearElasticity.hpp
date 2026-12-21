@@ -41,7 +41,24 @@ public:
   class FunctionG : public Function<dim>
   {
   public:
-    // TODO: Implement the evaluation of the function
+    virtual void
+    vector_value(const Point<dim> &p, Vector<double> &values) const override
+    {
+      values[0] = 0.25 * p[0];
+      values[1] = 0.25 * p[0];
+      values[2] = 0.0;
+    }
+
+    virtual double
+    value(const Point<dim> &p, const unsigned int component = 0) const override
+    {
+      if (component == 0)
+        return 0.25 * p[0];
+      else if (component == 1)
+        return 0.25 * p[0];
+      else // if (component == 2)
+        return 0.0;
+    }
   };
 
   // Constructor.

@@ -39,8 +39,10 @@ LinearElasticity::setup()
   {
     pcout << "Initializing the finite element space" << std::endl;
 
-    // TODO: To construct a vector-valued finite element space, we use the FESystem
+    // To construct a vector-valued finite element space, we use the FESystem
     // class. It is still derived from FiniteElement.
+    FE_SimplexP<dim> fe_scalar(r);
+    fe = std::make_unique<FESystem<dim>>(fe_scalar, dim);
 
     pcout << "  Degree                     = " << fe->degree << std::endl;
     pcout << "  DoFs per cell              = " << fe->dofs_per_cell
@@ -125,9 +127,10 @@ LinearElasticity::assemble_system()
   system_matrix = 0.0;
   system_rhs    = 0.0;
 
-  // TODO: This class allows us to access vector-valued shape functions, so that we
+  // This class allows us to access vector-valued shape functions, so that we
   // don't have to worry about dealing with their components, but we can
   // directly use the vectorial form of the weak formulation.
+  FEValuesExtractors::Vector displacement(0);
 
   for (const auto &cell : dof_handler.active_cell_iterators())
     {
@@ -145,10 +148,18 @@ LinearElasticity::assemble_system()
             {
               for (unsigned int j = 0; j < dofs_per_cell; ++j)
                 {
-                  // TODO: assemble the local matrix.
+                  cell_matrix(i, j) +=
+                    (mu *
+                       scalar_product(fe_values[displacement].gradient(j, q),
+                                      fe_values[displacement].gradient(i, q)) +
+                     lambda * fe_values[displacement].divergence(j, q) *
+                       fe_values[displacement].divergence(i, q)) *
+                    fe_values.JxW(q);
                 }
 
-              // TODO: assemble the local right-hand side.
+              cell_rhs(i) +=
+                scalar_product(f, fe_values[displacement].value(i, q)) *
+                fe_values.JxW(q);
             }
         }
 

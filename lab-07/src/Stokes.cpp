@@ -31,6 +31,12 @@ Stokes::setup()
     pcout << "Initializing the finite element space" << std::endl;
 
     // TODO: setup FE space.
+    const FE_SimplexP<dim> fe_scalar_velocity(degree_velocity);
+    const FE_SimplexP<dim> fe_scalar_pressure(degree_pressure);
+    fe = std:make_unique<FESystem<dim>>(fe_scalar_velocity,
+          dim,
+          fe_scalar_pressure,
+        1);
 
     pcout << "  Velocity degree:           = " << fe_scalar_velocity.degree
           << std::endl;
