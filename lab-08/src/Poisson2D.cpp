@@ -132,13 +132,39 @@ Poisson2D::output(const unsigned int &iter) const
 void
 Poisson2D::apply_interface_dirichlet(const Poisson2D &other)
 {
-  //TODO: Implement the apply_interface_dirichlet method to apply Dirichlet conditions on the interface with another Poisson2D problem.
+  const auto interface_map = compute_interface_map(other);
+
+  // We use the interface map to build a boundary values map for interface DoFs.
+  std::map<types::global_dof_index, double> boundary_values;
+  for (const auto &dof : interface_map)
+    boundary_values[dof.first] = other.solution[dof.second];
+
+  // Then, we apply those boundary values.
+  MatrixTools::apply_boundary_values(
+    boundary_values, system_matrix, solution, system_rhs, false);
 }
 
 void
 Poisson2D::apply_interface_neumann(Poisson2D &other)
 {
-  //TODO: Implement the apply_interface_neumann method to apply Neumann conditions on the interface with another Poisson2D problem.
+  const auto interface_map = compute_interface_map(other);
+
+  // We assemble the interface residual of the other subproblem. Indeed,
+  // directly computing the normal derivative of the solution on the other
+  // subdomain has extremely poor accuracy. This is due to the fact that the
+  // trace of the derivative has very low regularity. Therefore, we compute the
+  // (weak) normal derivative as the residual of the system of the other
+  // subdomain, excluding interface conditions.
+  Vector<double> interface_residual;
+  other.assemble();
+  interface_residual = other.system_rhs;
+  interface_residual *= -1;
+  other.system_matrix.vmult_add(interface_residual, other.solution);
+
+  // Then, we add the elements of the residual corresponding to interface DoFs
+  // to the system rhs for current subproblem.
+  for (const auto &dof : interface_map)
+    system_rhs[dof.first] -= interface_residual[dof.second];
 }
 
 std::map<types::global_dof_index, types::global_dof_index>
@@ -190,5 +216,6 @@ void
 Poisson2D::apply_relaxation(const Vector<double> &old_solution,
                             const double         &lambda)
 {
-  //TODO: Implement the apply_relaxation method.
+  solution *= lambda;
+  solution.add(1.0 - lambda, old_solution);
 }

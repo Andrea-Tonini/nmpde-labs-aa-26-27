@@ -60,9 +60,11 @@ public:
   void
   output(const unsigned int &iter) const;
 
-  // TODO: Apply Dirichlet conditions on the interface with another Poisson2D problem.
-  
-  // TODO: Apply Neumann conditions on the interface with another Poisson2D problem.
+  // Apply Dirichlet conditions on the interface with another Poisson2D problem.
+  void
+  apply_interface_dirichlet(const Poisson2D &other);
+
+  // Apply Neumann conditions on the interface with another Poisson2D problem.
   void
   apply_interface_neumann(Poisson2D &other);
 
@@ -73,7 +75,9 @@ public:
     return solution;
   }
 
-  // TODO: Apply relaxation.
+  // Apply relaxation.
+  void
+  apply_relaxation(const Vector<double> &old_solution, const double &lambda);
 
 protected:
   // Build an interface map, that is construct a map that to each DoF on the
